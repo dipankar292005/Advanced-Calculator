@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Advanced Calculator</title>
+  <style>
+    :root{
+      --bg: linear-gradient(135deg,#0f1226 0%, #14132b 40%, #0b1020 100%);
+      --card:#0e1724;
+      --muted:#98a0b2;
+      --accent1:#7c5cff;
+      --accent2:#00e0c6;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --glass-3: rgba(255,255,255,0.06);
+      --glass-border: rgba(255,255,255,0.06);
+      --shadow: 0 10px 30px rgba(2,6,23,0.7);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+    }
+
+    /* Light theme overrides */
+    body.light{
+      --bg: linear-gradient(135deg,#f6f8ff 0%, #eef3ff 40%, #fefcff 100%);
+      --card: #ffffff;
+      --muted: #55617a;
+      --glass-border: rgba(2,6,23,0.06);
+      color: #07203a;
+    }
+
+    /* Smooth theme transition helper */
+    .theme-transition *{
+      transition: background 420ms ease, color 420ms ease, border-color 420ms ease, box-shadow 420ms ease;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; min-height:100%; background:var(--bg); color:#dfe7ff;
+      display:flex; align-items:center; justify-content:center; padding:28px;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+
+    .wrap{width:100%;max-width:1180px;display:grid;grid-template-columns:1fr 480px;gap:26px;align-items:start}
+
+    .panel, .calculator{
+      border-radius:20px; padding:18px; backdrop-filter: blur(8px) saturate(120%);
+      border:1px solid var(--glass-border); box-shadow:var(--shadow);
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    }
+
+    .panel h1{margin:0;font-size:20px}
+    .sub{color:var(--muted);font-size:13px;margin-top:6px}
+    .history{height:420px;overflow:auto;padding:12px;border-radius:12px;margin-top:12px;background:linear-gradient(180deg, rgba(255,255,255,0.012), transparent)}
+    .history .item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;margin-bottom:10px;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+    .history .expr{color:var(--muted);font-size:13px}
+    .history .res{font-weight:700}
+
+    .pulse{position:absolute;right:-140px;top:-140px;width:380px;height:380px;border-radius:50%;filter:blur(36px);mix-blend-mode:screen;opacity:0.9;background:radial-gradient(circle at 30% 30%, rgba(124,92,255,0.16), transparent 30%),radial-gradient(circle at 70% 70%, rgba(0,224,198,0.08), transparent 30%);animation:float 8s ease-in-out infinite}
+    @keyframes float{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-14px) rotate(8deg)}100%{transform:translateY(0) rotate(0)}}
+
+    .screen{padding:16px;border-radius:14px;background:linear-gradient(180deg, rgba(0,0,0,0.18), rgba(255,255,255,0.01));margin-bottom:14px;position:relative}
+    .screen .top{display:flex;justify-content:space-between;align-items:center}
+    .mode{font-size:13px;color:var(--muted)}
+    .expression{color:var(--muted);font-size:13px;text-align:right;min-height:20px}
+    .result{font-weight:800;font-size:40px;text-align:right;letter-spacing:0.6px}
+    .wave{height:36px;width:100%;display:block;margin-top:8px}
+    .wave svg{width:100%;height:100%;display:block;opacity:0.12}
+
+    .controls{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+    button.key{position:relative;border:0;padding:14px;border-radius:12px;font-size:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow: 0 10px 30px rgba(2,6,23,0.5);cursor:pointer;border:1px solid rgba(255,255,255,0.03);transition:transform .12s ease, box-shadow .12s ease}
+    button.key:hover{transform:translateY(-6px)}
+    button.fn{background:linear-gradient(180deg, rgba(124,92,255,0.14), rgba(0,224,198,0.03));font-weight:600}
+    button.op{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))}
+    button.equal{grid-column:span 2;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#06101a;font-weight:800;font-size:18px;box-shadow:0 16px 48px rgba(124,92,255,0.12)}
+
+    .chip{padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--muted);cursor:pointer}
+
+    @media (max-width:1024px){.wrap{grid-template-columns:1fr}.history{height:220px}}
+
+    /* ripple */
+    .ripple{position:absolute;border-radius:50%;transform:scale(0);opacity:0.4;background:rgba(255,255,255,0.12);pointer-events:none}
+
+    button:focus{outline:3px solid rgba(124,92,255,0.14);outline-offset:4px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="panel" aria-label="Sidebar">
+      <h1>Ultra Calculator</h1>
+      <div class="sub">Expanded features · animated UI · persistence · accessibility</div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <div class="chip">Mode: <strong id="modeLabel">Scientific</strong></div>
+        <div class="chip" id="angleUnit">DEG</div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="chip" id="clearAll">Clear</button>
+          <button class="chip" id="export">Export</button>
+        </div>
+      </div>
+
+      <div class="history" id="history" aria-live="polite"></div>
+      <div class="hint" style="margin-top:10px;font-size:12px;color:var(--muted)">Shortcuts: Enter = evaluate · Backspace = del · D = toggle DEG/RAD · C = copy result</div>
+    </aside>
+
+    <main class="calculator" role="application" aria-label="Advanced calculator">
+      <div class="pulse" aria-hidden="true"></div>
+
+      <section class="screen" aria-live="polite">
+        <div class="top">
+          <div class="mode">Mode: <strong id="modeLabelTop">Scientific</strong></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="chip" id="copy">Copy</button>
+            <div class="chip" id="error" style="min-width:80px"></div>
+          </div>
+        </div>
+
+        <div class="expression" id="expression">&nbsp;</div>
+        <div class="result" id="result">0</div>
+        <div class="wave" id="wave" aria-hidden="true"></div>
+      </section>
+
+      <div class="controls">
+        <button class="chip" id="toggleSci">Sci</button>
+
+        <!-- Theme button with icon -->
+        <button class="chip" id="toggleTheme" title="Toggle theme (light/dark)" style="display:flex;align-items:center;gap:8px;margin-left:8px">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <!-- initial icon replaced by JS -->
+            <path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Theme
+        </button>
+
+        <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <div class="chip">ANS: <span id="ansVal">0</span></div>
+        </div>
+      </div>
+
+      <div class="keys" id="keys" aria-hidden="false">
+        <button class="key op" data-val="(">(</button>
+        <button class="key op" data-val=")">)</button>
+        <button class="key" data-val="pi">π</button>
+        <button class="key" data-val="e">e</button>
+        <button class="key" id="back" title="Backspace">⌫</button>
+
+        <button class="key fn" data-val="sin">sin</button>
+        <button class="key fn" data-val="cos">cos</button>
+        <button class="key fn" data-val="tan">tan</button>
+        <button class="key fn" data-val="ln">ln</button>
+        <button class="key fn" data-val="log">log</button>
+
+        <button class="key" data-val="7">7</button>
+        <button class="key" data-val="8">8</button>
+        <button class="key" data-val="9">9</button>
+        <button class="key op" data-val="/">÷</button>
+        <button class="key fn" data-val="sqrt">√</button>
+
+        <button class="key" data-val="4">4</button>
+        <button class="key" data-val="5">5</button>
+        <button class="key" data-val="6">6</button>
+        <button class="key op" data-val="*">×</button>
+        <button class="key fn" data-val="^">xʸ</button>
+
+        <button class="key" data-val="1">1</button>
+        <button class="key" data-val="2">2</button>
+        <button class="key" data-val="3">3</button>
+        <button class="key op" data-val="-">−</button>
+        <button class="key fn" data-val="%">%</button>
+
+        <button class="key" data-val="0">0</button>
+        <button class="key" data-val=",">.</button>
+        <button class="key" data-val="ans">ANS</button>
+        <button class="key op" data-val="+">+</button>
+        <button class="key equal" id="equals">=</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function(){
+      // THEME: apply saved / system preference, and set up animated toggle
+      try {
+        const saved = localStorage.getItem('calc_theme');
+        if (saved === 'light') document.body.classList.add('light');
+        else if (saved === 'dark') document.body.classList.remove('light');
+        else {
+          // follow system when no saved preference
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (!prefersDark) document.body.classList.add('light');
+        }
+      } catch (e){ /* ignore */ }
+
+      function animatedThemeToggle(toLight){
+        document.documentElement.classList.add('theme-transition');
+        clearTimeout(window.__themeTimeout);
+        window.__themeTimeout = setTimeout(()=>document.documentElement.classList.remove('theme-transition'), 520);
+        if (toLight) document.body.classList.add('light'); else document.body.classList.remove('light');
+      }
+
+      const toggleThemeBtn = document.getElementById('toggleTheme');
+      const themeIcon = document.getElementById('themeIcon');
+
+      function updateThemeIcon(){
+        const isLight = document.body.classList.contains('light');
+        if (isLight){
+          // moon icon for "now light" (so clicking will go dark visually matches icon semantics)
+          themeIcon.innerHTML = '<path d=\"M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z\" fill=\"currentColor\"/>';
+        } else {
+          // sun rays for dark mode
+          themeIcon.innerHTML = '<path d=\"M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>';
+        }
+      }
+
+      updateThemeIcon();
+
+      toggleThemeBtn.addEventListener('click', ()=>{
+        const toLight = !document.body.classList.contains('light');
+        animatedThemeToggle(toLight);
+        try{ localStorage.setItem('calc_theme', toLight ? 'light' : 'dark'); }catch(e){}
+        updateThemeIcon();
+      });
+
+      // react to system changes when user hasn't chosen a preference
+      try{
+        const saved = localStorage.getItem('calc_theme');
+        if (!saved && window.matchMedia) {
+          const mq = window.matchMedia('(prefers-color-scheme: dark)');
+          const listener = e => {
+            animatedThemeToggle(!e.matches);
+            updateThemeIcon();
+          };
+          mq.addEventListener ? mq.addEventListener('change', listener) : mq.addListener(listener);
+        }
+      }catch(e){}
+
+      // --- Calculator logic (kept minimal and safe) ---
+      const state = { expr:'', ans:0, history:[], precision:6, deg:true, sci:true };
+      const expressionEl = document.getElementById('expression');
+      const resultEl = document.getElementById('result');
+      const historyEl = document.getElementById('history');
+      const memValEl = document.getElementById('memVal') || document.createElement('span');
+      const modeLabelTop = document.getElementById('modeLabelTop');
+      const precVal = document.getElementById('precVal');
+
+      function fmt(n){
+        if (n===Infinity) return 'Infinity';
+        if (Number.isNaN(n)) return 'NaN';
+        const p = state.precision;
+        if (Math.abs(n) < 1e12) return Number.parseFloat(n.toPrecision(p)).toString();
+        return n.toExponential(p-1);
+      }
+
+      function render(){
+        expressionEl.textContent = state.expr || '\\u00A0';
+        resultEl.textContent = fmt(state.ans);
+        (document.getElementById('ansVal')||{}).textContent = fmt(state.ans);
+        (modeLabelTop||{}).textContent = state.sci ? 'Scientific' : 'Basic';
+        (document.getElementById('angleUnit')||{}).textContent = state.deg ? 'DEG' : 'RAD';
+        renderHistory();
+      }
+
+      function pushHistory(expr,res){
+        state.history.unshift({expr,res,ts:Date.now()});
+        if (state.history.length>120) state.history.pop();
+      }
+      function renderHistory(){
+        historyEl.innerHTML = '';
+        state.history.forEach(h=>{
+          const d = document.createElement('div'); d.className='item';
+          d.innerHTML = '<div class=\"expr\">'+escapeHtml(h.expr)+'</div><div class=\"res\">'+escapeHtml(String(h.res))+'</div>';
+          d.addEventListener('click', ()=>{ state.expr=h.expr; state.ans=h.res; render(); });
+          historyEl.appendChild(d);
+        });
+      }
+      function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+      document.getElementById('keys').addEventListener('click', e=>{
+        const btn = e.target.closest('button'); if(!btn) return;
+        const v = btn.dataset.val; if(v===undefined) return;
+        handleInput(v);
+        // small click ripple
+        const r = document.createElement('span'); r.className='ripple'; btn.appendChild(r);
+        const size = Math.max(btn.offsetWidth, btn.offsetHeight); r.style.width=r.style.height=size+'px';
+        const rect = btn.getBoundingClientRect(); r.style.left=(e.clientX-rect.left-size/2)+'px'; r.style.top=(e.clientY-rect.top-size/2)+'px';
+        r.animate([{transform:'scale(0)',opacity:0.5},{transform:'scale(1.6)',opacity:0}],{duration:480,easing:'cubic-bezier(.2,.9,.2,1)'}).onfinish=()=>r.remove();
+      });
+
+      document.getElementById('back').addEventListener('click', ()=>{ state.expr=state.expr.slice(0,-1); render(); });
+      document.getElementById('equals').addEventListener('click', evaluate);
+      document.getElementById('clearAll').addEventListener('click', ()=>{ state.expr=''; state.ans=0; state.history=[]; render(); });
+      document.getElementById('toggleSci').addEventListener('click', ()=>{ state.sci=!state.sci; render(); });
+      document.getElementById('export').addEventListener('click', ()=>{ const blob=new Blob([JSON.stringify(state.history,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='history.json'; a.click(); URL.revokeObjectURL(url); });
+      document.getElementById('copy').addEventListener('click', ()=>{ navigator.clipboard.writeText(String(state.ans)).then(()=>showMsg('Copied')).catch(()=>showMsg('Copy failed')); });
+
+      window.addEventListener('keydown', e=>{
+        if (e.key.match(/^[0-9]$/)) return handleInput(e.key);
+        if (e.key === 'Enter'){ e.preventDefault(); evaluate(); }
+        if (e.key === 'Backspace'){ state.expr=state.expr.slice(0,-1); render(); }
+        if (['+','-','/','*','(',')','%'].includes(e.key)) handleInput(e.key);
+        if (e.key === '.') handleInput(',');
+        if (e.key.toLowerCase()==='d'){ state.deg=!state.deg; render(); }
+        if (e.key.toLowerCase()==='c'){ navigator.clipboard.writeText(String(state.ans)).then(()=>showMsg('Copied')) }
+      });
+
+      function handleInput(v){
+        if (v==='ans'){ state.expr += String(state.ans); render(); return; }
+        if (v==='pi'){ state.expr += 'pi'; render(); return; }
+        if (v==='e'){ state.expr += 'e'; render(); return; }
+        if (v===',') v='.';
+        if (['sin','cos','tan','ln','log','sqrt','^','%'].includes(v)){
+          if (v==='^') state.expr += '**';
+          else if (v==='%') state.expr += '/100';
+          else if (v==='sqrt') state.expr += 'sqrt(';
+          else state.expr += v + '(';
+        } else state.expr += v;
+        render();
+      }
+
+      function evaluate(){
+        if (!state.expr.trim()) return;
+        try{
+          const safe = sanitize(state.expr);
+          const val = evalExpr(safe);
+          state.ans = val;
+          pushHistory(state.expr,val);
+          state.expr='';
+          render();
+          if (Math.abs(val) > 1e6) launchConfetti();
+        }catch(err){
+          (document.getElementById('error')||{}).textContent = 'Error: '+(err.message||err);
+          resultEl.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:360});
+        }
+      }
+
+      function sanitize(s){
+        s = s.replace(/[×]/g,'*').replace(/[÷]/g,'/').replace(/[−—–]/g,'-');
+        if (/[^0-9+\-*/().,eE\s%piansqrtclogtn]/i.test(s)) throw new Error('Invalid characters');
+        return s;
+      }
+
+      function toRad(x){ return x * Math.PI / 180; }
+      function evalExpr(expr){
+        const DEG = state.deg;
+        const scope = {
+          sqrt: Math.sqrt, pi: Math.PI, e: Math.E,
+          sin: x => DEG?Math.sin(toRad(x)):Math.sin(x),
+          cos: x => DEG?Math.cos(toRad(x)):Math.cos(x),
+          tan: x => DEG?Math.tan(toRad(x)):Math.tan(x),
+          ln: Math.log,
+          log: x => Math.log10?Math.log10(x):Math.log(x)/Math.LN10,
+          abs: Math.abs, pow: Math.pow
+        };
+        Object.keys(scope).forEach(name => {
+          const re = new RegExp('\\b'+name+'\\b','g');
+          expr = expr.replace(re, `__scope.${name}`);
+        });
+        const fn = new Function("'use strict'; const __scope = arguments[0]; return ("+expr+");");
+        const raw = fn(scope);
+        if (typeof raw !== 'number') throw new Error('Not a number');
+        return Number(parseFloat(raw.toPrecision(12)));
+      }
+
+      function showMsg(m){ const e = document.getElementById('error'); if(!e) return; e.textContent = m; setTimeout(()=>{ if (e.textContent===m) e.textContent=''; },1400); }
+
+      // small confetti (brief)
+      function launchConfetti(){
+        const cvs = document.createElement('canvas'); cvs.style.position='fixed'; cvs.style.left=0; cvs.style.top=0; cvs.width=innerWidth; cvs.height=innerHeight; cvs.style.zIndex=9999; document.body.appendChild(cvs);
+        const ctx = cvs.getContext('2d'); const parts=[];
+        for(let i=0;i<120;i++) parts.push({x:Math.random()*cvs.width,y:-20,vx:(Math.random()-0.5)*8,vy:2+Math.random()*6,r:2+Math.random()*6,h:Math.random()*360,rot:Math.random()*360,vr:(Math.random()-0.5)*6});
+        let t=0; const id = setInterval(()=>{ ctx.clearRect(0,0,cvs.width,cvs.height); parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.12; p.rot+=p.vr; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot*Math.PI/180); ctx.fillStyle='hsl('+p.h+',70%,60%)'; ctx.fillRect(-p.r/2,-p.r/2,p.r,p.r*1.6); ctx.restore(); }); t++; if(t>120){ clearInterval(id); cvs.remove(); } },16);
+      }
+
+      // small animated waveform
+      function visualWave(value){
+        const amp = Math.min(20,Math.abs(value)/10);
+        const seg = 60; const w=600; const h=36; const pts=[];
+        for(let i=0;i<=seg;i++){ const x=(i/seg)*w; const y=h/2 + Math.sin((i/seg)*Math.PI*2 + Date.now()/500)*amp; pts.push(x+","+y); }
+        document.getElementById('wave').innerHTML = '<svg viewBox=\"0 0 '+w+' '+h+'\" preserveAspectRatio=\"none\"><polyline points=\"'+pts.join(' ')+'\" fill=\"none\" stroke=\"white\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.08\"/></svg>';
+      }
+      setInterval(()=>visualWave(state.ans),120);
+
+      // init
+      render();
+      (function intro(){ resultEl.textContent='Ready'; resultEl.animate([{opacity:0, transform:'translateY(8px)'},{opacity:1, transform:'translateY(0)'}],{duration:700,easing:'cubic-bezier(.2,.9,.3,1)'}); setTimeout(()=>render(),700); })();
+    })();
+  </script>
+</body>
+</html>
